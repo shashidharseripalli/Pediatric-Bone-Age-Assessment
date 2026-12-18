@@ -77,4 +77,12 @@ with tab3:
     st.write("Architecture currently implemented: ResNet-18 whole-hand regression baseline, preprocessing, and longitudinal visit tracking.")
     st.write("Not yet implemented: YOLACT instance segmentation, bone-specific ROI classifiers, China-05 grade-to-score tables, and validated adult-height growth-chart regression.")
     st.write("A trained checkpoint and an appropriately licensed, expert-labeled dataset are required for inference.")
-    st.write("Paper-reported results (not results of this repository): bone-age MAE 0.25 years and adult-height MAE 1.75 cm on the study's data.")
+    metrics_path = Path("artifacts/evaluation.json")
+    if metrics_path.exists():
+        import json
+        metrics = json.loads(metrics_path.read_text())
+        st.subheader("Held-out evaluation from this repository")
+        st.json(metrics)
+    else:
+        st.info("No evaluation report found. Run: python -m src.evaluate --csv data/test.csv --image-dir data/images --checkpoint artifacts/bone_age_resnet18.pt")
+    st.caption("The paper's reported MAE values are literature results, not results of this repository.")
