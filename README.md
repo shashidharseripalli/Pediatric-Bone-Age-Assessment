@@ -1,9 +1,26 @@
-# Pediatric Bone Age Assessment
+# Pediatric Bone Age Assessment & Growth Trajectory Monitor
 
-Research prototype based on the supplied `BoneAge_Pipeline.ipynb`. The notebook's `%%writefile` source modules have been extracted into a conventional Python project, syntax-checked, and smoke-tested.
+A research prototype inspired by:
 
-## Run locally
-Use Python 3.10–3.12 (the supplied notebook documents 3.9–3.12; newer Python versions may have binary-wheel compatibility issues).
+**Pei et al. (2025), “Automated Bone Age Assessment and Adult Height Prediction from Pediatric Hand Radiographs via a Cascaded Deep Learning Framework.”** Journal of Medical Systems 49:170. https://doi.org/10.1007/s10916-025-02306-9
+
+## What is included
+
+- Streamlit interface for pediatric hand X-ray upload.
+- Aspect-ratio-preserving preprocessing and basic sharpness/contrast checks.
+- Trainable ResNet-18 whole-image bone-age regression baseline.
+- Local longitudinal visit history using SQLite (stores anonymous code, date, ages and height; does not store X-ray images).
+- **Unique feature — Skeletal Maturity Trajectory Monitor:** compares bone-age progression with chronological-age progression across visits and flags unusually large changes for clinician review.
+
+## Important architecture distinction
+
+The paper's pipeline uses hand-image preprocessing, YOLACT instance segmentation, a ResNet-101 feature backbone, parallel ResNet-18 classifiers for bone regions, China-05/RUS-CHN scoring, age-consistency correction and growth-chart-based adult-height prediction.
+
+This repository is an initial, runnable research prototype—not an exact reproduction. It currently implements a ResNet-18 whole-image regression baseline and longitudinal tracking. YOLACT, bone-specific classifiers, the licensed/validated China-05 scoring tables and adult-height growth-chart regression are not included. The app explicitly reports when no trained checkpoint is available and will not fabricate predictions.
+
+## Setup
+
+Python 3.10–3.12 is recommended.
 
 ```bash
 python -m venv .venv
@@ -11,25 +28,38 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-python app/demo.py --ckpt runs_quick/baseline/best.pt --sex-ckpt runs_quick/sex_group/best.pt --eval-dir runs_quick/baseline/eval
+streamlit run app.py
 ```
 
-The UI starts at `http://127.0.0.1:7860`.
+## Dataset format and training
 
-## Required data and training
-The RSNA Pediatric Bone Age dataset is not included. Configure Kaggle credentials securely (do not paste tokens into notebooks or commit them), download the dataset using `python scripts/download_data.py`, then run the notebook's training/evaluation workflow or the module scripts using the YAML configs. The UI requires trained checkpoint files:
-- `runs_quick/baseline/best.pt` (age regression)
-- `runs_quick/sex_group/best.pt` (sex/age-group classifier; optional, if absent sex must be selected manually)
-- `runs_quick/baseline/eval/metrics.json` (held-out test evaluation, optional)
+Prepare an appropriately licensed dataset with images in one folder and a CSV containing:
 
-No pretrained project checkpoints or RSNA images are bundled. Consequently, this deliverable does not claim real patient predictions or measured model performance yet. Evaluation tab displays the actual `metrics.json` only when it exists.
+| image | bone_age |
+|---|---:|
+| img_0001.png | 8.5 |
+| img_0002.png | 9.2 |
 
-## Checks performed on this extracted source
-- Python syntax compilation for all project `.py` files.
-- Core imports (preprocessing, dataset, both model definitions, inference and UI).
-- Synthetic preprocessing test.
-- Forward pass through age regressor and sex/age-group classifier.
-- Gradio Blocks app construction.
+Bone-age labels must be expert-annotated. Keep patient-level grouping when splitting data to prevent images from the same child leaking across training and validation sets.
 
-## Important
-Research prototype only, not a medical device. Do not use for diagnosis or treatment decisions. Dataset performance must be measured on held-out data and externally validated before any clinical interpretation.
+```bash
+python -m src.train --csv data/labels.csv --image-dir data/images --epochs 30 --output artifacts/bone_age_resnet18.pt
+```
+
+Then enter `artifacts/bone_age_resnet18.pt` in the app sidebar. The training script reports validation MAE and saves the best checkpoint.
+
+## Unique feature: longitudinal monitoring
+
+Enter the same anonymous patient code for multiple visits. The app stores visit metadata locally in `data/trajectory_history.sqlite3` and calculates bone-age progression per chronological year, height change per year, change in the bone-age minus chronological-age relationship, and a simple review flag for unusually large progression differences.
+
+This is a screening aid for data review, not a clinical rule or diagnosis. It does not establish growth velocity from a single visit.
+
+## Evaluation and limitations
+
+The paper reports bone-age MAE 0.25 years and adult-height MAE 1.75 cm for its own dataset/model. Those figures are **not** results from this repository. No trained weights or source clinical dataset are distributed here. Adult-height prediction is not currently implemented because validated population-specific growth references and model parameters are not supplied.
+
+Before any research claim, evaluate on a held-out patient-level test set and report MAE, RMSE, Pearson correlation, Bland–Altman bias/limits of agreement, subgroup errors by age and sex, calibration, and external-site performance.
+
+## Safety and privacy
+
+Research/education only; not a medical device. Never use outputs to diagnose, treat, or make growth-related decisions. Obtain clinician oversight, appropriate ethics approval, dataset licenses and consent/de-identification safeguards. Do not upload identifiable patient data to a public repository.
