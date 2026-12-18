@@ -3,7 +3,7 @@ import argparse, json
 from pathlib import Path
 import torch
 from torch import nn
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, random_split, Subset
 from .data import HandXrayDataset
 from .model import BoneAgeRegressor
 
@@ -17,11 +17,15 @@ def main():
     p.add_argument("--lr", type=float, default=1e-4)
     args = p.parse_args()
     torch.manual_seed(42)
-    ds = HandXrayDataset(args.csv, args.image_dir, augment=True)
-    if len(ds) < 5:
+    base = HandXrayDataset(args.csv, args.image_dir, augment=False)
+    if len(base) < 5:
         raise ValueError("At least five labeled images are required for a train/validation split.")
-    n_val = max(1, int(0.2 * len(ds)))
-    train_ds, val_ds = random_split(ds, [len(ds)-n_val, n_val], generator=torch.Generator().manual_seed(42))
+    n_val = max(1, int(0.2 * len(base)))
+    train_idx, val_idx = random_split(range(len(base)), [len(base)-n_val, n_val],
+                                      generator=torch.Generator().manual_seed(42))
+    train_data = HandXrayDataset(args.csv, args.image_dir, augment=True)
+    train_ds = Subset(train_data, list(train_idx))
+    val_ds = Subset(base, list(val_idx))
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0)
     device = "cuda" if torch.cuda.is_available() else "cpu"
