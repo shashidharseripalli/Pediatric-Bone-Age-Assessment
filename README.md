@@ -9,6 +9,7 @@ A research prototype inspired by:
 - Streamlit interface for pediatric hand X-ray upload.
 - Aspect-ratio-preserving preprocessing and basic sharpness/contrast checks.
 - Trainable ResNet-18 whole-image bone-age regression baseline.
+- Cascaded architecture scaffold: ResNet-50/101 FPN, YOLACT-inspired prototype-mask outputs, ROI extraction, and independent ResNet-18 grade heads for radius, ulna and hand-bone regions.
 - Local longitudinal visit history using SQLite (stores anonymous code, date, ages and height; does not store X-ray images).
 - **Unique feature — Skeletal Maturity Trajectory Monitor:** compares bone-age progression with chronological-age progression across visits and flags unusually large changes for clinician review.
 
@@ -16,7 +17,7 @@ A research prototype inspired by:
 
 The paper's pipeline uses hand-image preprocessing, YOLACT instance segmentation, a ResNet-101 feature backbone, parallel ResNet-18 classifiers for bone regions, China-05/RUS-CHN scoring, age-consistency correction and growth-chart-based adult-height prediction.
 
-This repository is an initial, runnable research prototype—not an exact reproduction. It currently implements a ResNet-18 whole-image regression baseline and longitudinal tracking. YOLACT, bone-specific classifiers, the licensed/validated China-05 scoring tables and adult-height growth-chart regression are not included. The app explicitly reports when no trained checkpoint is available and will not fabricate predictions.
+This repository is an evolving research prototype—not an exact reproduction. It includes a ResNet-18 whole-image regression baseline, longitudinal tracking, and an experimental cascaded architecture scaffold in `src/cascade_model.py`. The cascade provides a ResNet FPN, YOLACT-inspired prototype masks, ROI extraction, and three bone-region ResNet-18 grade heads. It is not yet trained end-to-end: target matching, complete detection/segmentation/grade training, validated China-05 scoring tables and adult-height growth-chart regression remain future work. The app will not fabricate predictions.
 
 ## Setup
 
@@ -47,6 +48,12 @@ python -m src.train --csv data/labels.csv --image-dir data/images --epochs 30 --
 ```
 
 Then enter `artifacts/bone_age_resnet18.pt` in the app sidebar. The training script reports validation MAE and saves the best checkpoint. For a separate held-out test CSV, run:\n\n```bash\npython -m src.evaluate --csv data/test.csv --image-dir data/images --checkpoint artifacts/bone_age_resnet18.pt\n```\n\nThe evaluation script reports MAE, RMSE, Pearson correlation, and Bland–Altman bias/95% limits.
+
+## Experimental cascaded architecture
+
+See [`src/cascade_model.py`](src/cascade_model.py) and [`src/cascade_data_contract.md`](src/cascade_data_contract.md) for the model API, ROI format, required expert annotations and current limitations. The model forward pass can emit prototype masks, class logits, box offsets and mask coefficients; when ROI boxes and region IDs are supplied, it also emits separate grade logits for radius, ulna and hand-bone groups. Shape smoke tests are in `tests/test_cascade_shapes.py`.
+
+This scaffold is not yet a trained detector/classifier and should not be described as a completed YOLACT reproduction. The research paper's exact segmentation and scoring behavior requires dataset-specific annotations, training losses, matching/post-processing and authorized China-05 references.
 
 ## Unique feature: longitudinal monitoring
 
