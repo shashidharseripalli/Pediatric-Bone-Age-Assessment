@@ -46,7 +46,7 @@ Bone-age labels must be expert-annotated. Keep patient-level grouping when split
 python -m src.train --csv data/labels.csv --image-dir data/images --epochs 30 --output artifacts/bone_age_resnet18.pt
 ```
 
-Then enter `artifacts/bone_age_resnet18.pt` in the app sidebar. The training script reports validation MAE and saves the best checkpoint.
+Then enter `artifacts/bone_age_resnet18.pt` in the app sidebar. The training script reports validation MAE and saves the best checkpoint. For a separate held-out test CSV, run:\n\n```bash\npython -m src.evaluate --csv data/test.csv --image-dir data/images --checkpoint artifacts/bone_age_resnet18.pt\n```\n\nThe evaluation script reports MAE, RMSE, Pearson correlation, and Bland–Altman bias/95% limits.
 
 ## Unique feature: longitudinal monitoring
 
