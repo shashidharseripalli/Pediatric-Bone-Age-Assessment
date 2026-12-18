@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+data/raw/
+runs/
+runs_quick/
+*.pt
+*.pth
+.env
+kaggle.json
